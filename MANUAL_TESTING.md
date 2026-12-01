@@ -91,3 +91,13 @@ Automated in `npm run test:browser`; check by hand in the real toolbar popup and
 2. In Settings, click **Export backup**. A `domaindock-backup-YYYY-MM-DD.json` file downloads, and the status line counts what was exported.
 3. Remove DomainDock, load it again unpacked, and import the file with **Replace**. Everything from step 1 is back.
 4. Import a file that isn't a backup. It's refused with a message, and nothing changes.
+
+## Undo last grouping
+
+- Pause auto-group. Interleave two same-site tabs with unrelated tabs and an existing named, colored, collapsed group. Click Group now, then Undo last grouping; check original order and group appearance.
+- Close/reopen the popup after grouping; Restore previous layout remains available.
+- Close an original tab and open a new ungrouped tab before undo; the closed tab stays closed, the new tab stays open, and skipped tabs are reported.
+- Manually move, regroup, pin or reorder an original tab before undo; the affected window is skipped without overwriting the manual change.
+- Check a second unaffected window, pinned tabs and incognito tabs stay unchanged.
+- Keep auto-group on: restored ungrouped tabs must stay ungrouped after reload on the same site. Explicit Group now can group them again.
+- Restart Chrome: session-only undo disappears. No page URL or page title is in the groupUndo session record (user group names are included).
