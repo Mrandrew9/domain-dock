@@ -1,5 +1,6 @@
 import { DEFAULT_RULES, getCategory, sanitizeExclusions, sanitizeRules } from './lib/core.js';
 import { reconcileWindow } from './lib/group-engine.js';
+import { migrateTabId } from './lib/sleep.js';
 
 const jobs = new Map();
 const SESSION_PREFIX = 'managed-window-';
@@ -105,6 +106,20 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
 chrome.tabs.onRemoved.addListener((tabId) => {
   pendingReleases.delete(tabId);
   updateReleased((map) => { delete map[tabId]; }).catch(() => {});
+});
+// Discarding a tab (DomainDock's Sleep, or Chrome's Memory Saver) gives it a new ID.
+// Keep "removed from group" records and focus-session return positions attached to it.
+chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
+  if (pendingReleases.has(removedTabId)) {
+    pendingReleases.set(addedTabId, pendingReleases.get(removedTabId));
+    pendingReleases.delete(removedTabId);
+  }
+  navigator.locks.request(LOCK, async () => {
+    const { focusSession } = await chrome.storage.session.get('focusSession');
+    const next = migrateTabId({ released: await releasedTabs(), focusSession }, addedTabId, removedTabId);
+    if (!next.changed) return;
+    await chrome.storage.session.set({ [RELEASED_KEY]: next.released, ...(next.focusSession ? { focusSession: next.focusSession } : {}) });
+  }).catch((error) => console.warn('DomainDock tab replacement:', error?.message));
 });
 chrome.tabs.onAttached.addListener((_id, data) => autoProcess(data.newWindowId));
 chrome.storage.onChanged.addListener((changes, area) => {
