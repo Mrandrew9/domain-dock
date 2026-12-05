@@ -11,6 +11,20 @@ async function releasedTabs() {
   return (await chrome.storage.session.get(RELEASED_KEY))[RELEASED_KEY] || {};
 }
 
+// Tabs that left a group but whose release is not saved yet: { tabId: url }.
+// Recorded synchronously when Chrome reports the change, so a grouping pass that
+// starts before the save finishes cannot pull the tab straight back in.
+const pendingReleases = new Map();
+
+async function releasedTabsFor(rules) {
+  const released = await releasedTabs();
+  for (const [tabId, url] of pendingReleases) {
+    const key = getCategory(url, rules)?.key;
+    if (key) released[tabId] = key;
+  }
+  return released;
+}
+
 async function updateReleased(change) {
   await navigator.locks.request(LOCK, async () => {
     const current = await releasedTabs();
@@ -32,7 +46,7 @@ async function processWindow(windowId, { rules, excluded }) {
   if (!Number.isInteger(windowId) || windowId < 0) return { groupsCreated: 0, tabsAdded: 0 };
   const sessionKey = `${SESSION_PREFIX}${windowId}`;
   const { [sessionKey]: old = {} } = await chrome.storage.session.get(sessionKey);
-  const outcome = await reconcileWindow(chrome, windowId, rules, old, await releasedTabs(), excluded);
+  const outcome = await reconcileWindow(chrome, windowId, rules, old, await releasedTabsFor(rules), excluded);
   await chrome.storage.session.set({ [sessionKey]: outcome.managed });
   return outcome;
 }
@@ -79,14 +93,17 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (tab.incognito) return;
   if (change.groupId === chrome.tabGroups.TAB_GROUP_ID_NONE) {
     // The tab left a group (dragged out, ungrouped, or moved). Respect that choice.
+    pendingReleases.set(tabId, tab.url);
     settings().then(({ rules }) => {
       const key = getCategory(tab.url, rules)?.key;
       if (key) return updateReleased((map) => { map[tabId] = key; });
-    }).catch((error) => console.warn('DomainDock release tracking:', error?.message));
+    }).catch((error) => console.warn('DomainDock release tracking:', error?.message))
+      .finally(() => { if (pendingReleases.get(tabId) === tab.url) pendingReleases.delete(tabId); });
   }
   if (change.url || change.status === 'complete') autoProcess(tab.windowId);
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
+  pendingReleases.delete(tabId);
   updateReleased((map) => { delete map[tabId]; }).catch(() => {});
 });
 chrome.tabs.onAttached.addListener((_id, data) => autoProcess(data.newWindowId));
