@@ -1,5 +1,6 @@
 import { canonicalPageKey, cleanAnnotation, getCategory, isExcluded, matchesTab, safeLabel, sanitizeExclusions } from './lib/core.js';
 import { closeReviewedDuplicates, findDuplicateGroups, suggestedDuplicateIds } from './lib/duplicates.js';
+import { sleepCandidates, sleepMessage, sleepTabs } from './lib/sleep.js';
 
 const $ = (id) => document.getElementById(id);
 let allTabs = [];
@@ -119,7 +120,12 @@ function makeTab(tab) {
     draftTabId = isSame ? null : tab.id;
     render();
   });
-  main.append(dot, action, edit); card.append(main);
+  if (tab.discarded) {
+    const asleep = element('span', 'asleep-badge', 'Asleep');
+    asleep.title = 'Unloaded from memory. Reloads when you select it.';
+    main.append(dot, action, asleep, edit);
+  } else main.append(dot, action, edit);
+  card.append(main);
   if (annotation.tags?.length) {
     const tags = element('div', 'chips');
     for (const label of annotation.tags) tags.append(element('span', 'chip', `#${label}`));
@@ -221,6 +227,9 @@ function render() {
   $('tabCount').textContent = String(scoped.length);
   $('siteCount').textContent = String(uniqueSites.size);
   $('taggedCount').textContent = String(tagged.length);
+  $('sleepingCount').textContent = String(scoped.filter((tab) => tab.discarded).length);
+  $('sleepTabs').hidden = view === 'duplicates';
+  $('sleepTabs').disabled = !sleepCandidates(scoped).length;
   $('duplicateCount').textContent = String(findDuplicateGroups(scoped).reduce((n, group) => n + group.tabs.length - 1, 0));
   $('showAll').classList.toggle('active', view === 'all');
   $('showAll').setAttribute('aria-pressed', String(view === 'all'));
@@ -266,13 +275,30 @@ function render() {
       toggle.addEventListener('click', () => excludeSite(site));
       side.append(toggle);
     }
-    side.append(element('span', 'site-count', String(bucket.tabs.length)));
+    const sleepable = sleepCandidates(bucket.tabs);
+    const sleep = element('button', 'site-sleep', 'Sleep');
+    sleep.type = 'button';
+    sleep.disabled = !sleepable.length;
+    sleep.setAttribute('aria-label', sleepable.length ? `Put ${sleepable.length} ${bucket.title} tab${sleepable.length === 1 ? '' : 's'} to sleep` : `No ${bucket.title} tabs can be put to sleep`);
+    sleep.addEventListener('click', () => sleepNow(sleepable.map((tab) => tab.id)));
+    side.append(sleep, element('span', 'site-count', String(bucket.tabs.length)));
     heading.append(side);
     container.append(heading);
     for (const tab of bucket.tabs) container.append(makeTab(tab));
   }
   updateKeyboardSelection();
 }
+
+async function sleepNow(tabIds) {
+  const result = await sleepTabs(chrome, tabIds);
+  $('status').textContent = sleepMessage(result);
+  await refresh();
+}
+
+$('sleepTabs').addEventListener('click', () => {
+  const scoped = allTabs.filter((tab) => $('allWindows').checked || tab.windowId === activeWindowId);
+  sleepNow(sleepCandidates(scoped).map((tab) => tab.id));
+});
 
 async function excludeSite(site) {
   const { excludedSites: saved } = await chrome.storage.local.get('excludedSites');
@@ -372,7 +398,8 @@ document.addEventListener('keydown', (event) => {
 });
 chrome.tabs.onCreated.addListener(refresh);
 chrome.tabs.onRemoved.addListener(refresh);
-chrome.tabs.onUpdated.addListener((_id, changes) => { if (changes.title || changes.url) refresh(); });
+chrome.tabs.onUpdated.addListener((_id, changes) => { if (changes.title || changes.url || 'discarded' in changes) refresh(); });
+chrome.tabs.onReplaced.addListener(refresh);
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && (changes.annotations || changes.rules)) refresh();
 });

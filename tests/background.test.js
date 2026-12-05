@@ -23,7 +23,7 @@ globalThis.chrome = {
   storage: { local: area('local'), session: area('session'), onChanged: on('storage.onChanged') },
   runtime: { onInstalled: on('onInstalled'), onStartup: on('onStartup'), onMessage: on('onMessage') },
   tabs: {
-    onUpdated: on('tabs.onUpdated'), onAttached: on('tabs.onAttached'), onRemoved: on('tabs.onRemoved'),
+    onUpdated: on('tabs.onUpdated'), onAttached: on('tabs.onAttached'), onRemoved: on('tabs.onRemoved'), onReplaced: on('tabs.onReplaced'),
     async query() { return tabs; },
     async group({ groupId, tabIds }) { grouped.push({ groupId, tabIds }); for (const id of tabIds) tabs.find(t => t.id === id).groupId = groupId; return groupId; },
   },
@@ -61,4 +61,30 @@ test('closing a tab forgets its release record', async () => {
   listeners['tabs.onRemoved'](3);
   await settle();
   assert.deepEqual(store.session.releasedTabs, {});
+});
+
+test('a discarded tab keeps its release record and focus-session place under its new ID', async () => {
+  store.session.releasedTabs = { 2: 'site:github.com' };
+  store.session.focusSession = { name: 'INC-1', windowId: 9, originals: [{ id: 2, windowId: 1, index: 1, pinned: false }, { id: 5, windowId: 1, index: 3, pinned: false }] };
+  listeners['tabs.onReplaced'](22, 2);
+  await settle();
+  assert.deepEqual(store.session.releasedTabs, { 22: 'site:github.com' });
+  assert.deepEqual(store.session.focusSession.originals.map((o) => o.id), [22, 5]);
+  listeners['tabs.onReplaced'](99, 77);
+  await settle();
+  assert.deepEqual(store.session.releasedTabs, { 22: 'site:github.com' }, 'unrelated replacements change nothing');
+  delete store.session.focusSession;
+});
+
+test('a replacement updates the tab in both undo layouts without a release or focus record', async () => {
+  store.session.groupUndo = {
+    before: [{ tabs: [{ id: 71, groupId: -1 }] }],
+    after: [{ tabs: [{ id: 71, groupId: 7 }] }],
+  };
+  listeners['tabs.onReplaced'](72, 71);
+  await settle();
+  assert.deepEqual(store.session.groupUndo, {
+    before: [{ tabs: [{ id: 72, groupId: -1 }] }],
+    after: [{ tabs: [{ id: 72, groupId: 7 }] }],
+  });
 });

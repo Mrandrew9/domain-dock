@@ -1,5 +1,6 @@
 import { DEFAULT_RULES, getCategory, sanitizeExclusions, sanitizeRules } from './lib/core.js';
 import { reconcileWindow } from './lib/group-engine.js';
+import { migrateTabId } from './lib/sleep.js';
 import { UNDO_KEY, captureLayout, restoreLayout } from './lib/group-undo.js';
 
 const jobs = new Map();
@@ -10,6 +11,20 @@ const LOCK = 'domain-dock-focus';
 
 async function releasedTabs() {
   return (await chrome.storage.session.get(RELEASED_KEY))[RELEASED_KEY] || {};
+}
+
+// Tabs that left a group but whose release is not saved yet: { tabId: url }.
+// Recorded synchronously when Chrome reports the change, so a grouping pass that
+// starts before the save finishes cannot pull the tab straight back in.
+const pendingReleases = new Map();
+
+async function releasedTabsFor(rules) {
+  const released = await releasedTabs();
+  for (const [tabId, url] of pendingReleases) {
+    const key = getCategory(url, rules)?.key;
+    if (key) released[tabId] = key;
+  }
+  return released;
 }
 
 async function updateReleased(change) {
@@ -33,7 +48,7 @@ async function processWindow(windowId, { rules, excluded }) {
   if (!Number.isInteger(windowId) || windowId < 0) return { groupsCreated: 0, tabsAdded: 0 };
   const sessionKey = `${SESSION_PREFIX}${windowId}`;
   const { [sessionKey]: old = {} } = await chrome.storage.session.get(sessionKey);
-  const outcome = await reconcileWindow(chrome, windowId, rules, old, await releasedTabs(), excluded);
+  const outcome = await reconcileWindow(chrome, windowId, rules, old, await releasedTabsFor(rules), excluded);
   await chrome.storage.session.set({ [sessionKey]: outcome.managed });
   return outcome;
 }
@@ -80,15 +95,44 @@ chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
   if (tab.incognito) return;
   if (change.groupId === chrome.tabGroups.TAB_GROUP_ID_NONE) {
     // The tab left a group (dragged out, ungrouped, or moved). Respect that choice.
+    pendingReleases.set(tabId, tab.url);
     settings().then(({ rules }) => {
       const key = getCategory(tab.url, rules)?.key;
       if (key) return updateReleased((map) => { map[tabId] = key; });
-    }).catch((error) => console.warn('DomainDock release tracking:', error?.message));
+    }).catch((error) => console.warn('DomainDock release tracking:', error?.message))
+      .finally(() => { if (pendingReleases.get(tabId) === tab.url) pendingReleases.delete(tabId); });
   }
   if (change.url || change.status === 'complete') autoProcess(tab.windowId);
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
+  pendingReleases.delete(tabId);
   updateReleased((map) => { delete map[tabId]; }).catch(() => {});
+});
+// Discarding a tab (DomainDock's Sleep, or Chrome's Memory Saver) gives it a new ID.
+// Keep "removed from group" records and focus-session return positions attached to it.
+chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
+  if (pendingReleases.has(removedTabId)) {
+    pendingReleases.set(addedTabId, pendingReleases.get(removedTabId));
+    pendingReleases.delete(removedTabId);
+  }
+  navigator.locks.request(LOCK, async () => {
+    const { focusSession, [UNDO_KEY]: undo } = await chrome.storage.session.get(['focusSession', UNDO_KEY]);
+    const next = migrateTabId({ released: await releasedTabs(), focusSession }, addedTabId, removedTabId);
+    // Chrome returns a copy of session data. Update both layout snapshots together.
+    let undoChanged = false;
+    if (undo) {
+      for (const layout of [...undo.before, ...undo.after]) {
+        const tab = layout.tabs.find(entry => entry.id === removedTabId);
+        if (tab) {
+          tab.id = addedTabId;
+          undoChanged = true;
+        }
+      }
+    }
+    if (undoChanged) await chrome.storage.session.set({ [UNDO_KEY]: undo });
+    if (!next.changed) return;
+    await chrome.storage.session.set({ [RELEASED_KEY]: next.released, ...(next.focusSession ? { focusSession: next.focusSession } : {}) });
+  }).catch((error) => console.warn('DomainDock tab replacement:', error?.message));
 });
 chrome.tabs.onAttached.addListener((_id, data) => autoProcess(data.newWindowId));
 chrome.storage.onChanged.addListener((changes, area) => {

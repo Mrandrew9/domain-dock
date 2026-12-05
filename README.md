@@ -24,6 +24,7 @@ Reduce tab clutter without losing your place. DomainDock groups tabs from the sa
 - **Privacy-first:** no server, tracking, analytics, remote scripts, content injection, or third-party libraries.
 - **Respect your choices:** tabs in user-created groups aren't moved, and a tab you drag out of a DomainDock group stays out until it navigates to another site (or you click **Group now**). Pinned tabs and incognito windows are excluded.
 - **Never auto-group chosen sites:** list sites in Settings, or click **Don't auto-group** on a site in the popup. Subdomains are included, so `mail.google.com` keeps only Gmail ungrouped. Existing groups are never changed.
+- **Sleep tabs to free memory:** click **Sleep tabs** to unload every background tab in scope, or **Sleep** on one site. Sleeping tabs stay open and in their groups, show an **Asleep** badge, and reload when you select them. The active tab, pinned tabs and tabs playing audio are never put to sleep.
 - **Back up your labels and settings:** export labels, notes, tags, rules, excluded sites and the incident checklist to a JSON file, and import them later or on another computer (merge or replace).
 - **Quick access:** extension toolbar icon or suggested shortcut `Ctrl+Shift+K` (`Command+Shift+K` on Mac), configurable at `chrome://extensions/shortcuts`.
 
@@ -84,13 +85,13 @@ Rules have priority over ordinary website grouping. Use **Group now** to organiz
 
 | Permission | Reason |
 |---|---|
-| `tabs` | Read tab titles/URLs to classify websites and search open tabs; focus a result; move the tabs you select in Review & focus |
+| `tabs` | Read tab titles/URLs to classify websites and search open tabs; focus a result; move the tabs you select in Review & focus; put tabs you choose to sleep |
 | `tabGroups` | Create, inspect, and name Chrome's native tab groups |
 | `storage` | Save local labels, tags, rules, incident checklist, and session-only bookkeeping (managed groups, focus-session return positions, tabs you removed from groups) |
 
 No `host_permissions`, `<all_urls>`, or content scripts are requested. See [PRIVACY.md](PRIVACY.md).
 
-## Limitations (v0.5)
+## Limitations (v0.6)
 
 - **Closing tabs can lose unsaved form data.** DomainDock never automatically closes tabs, but manual closure can still discard unsaved edits or session state. There is no built-in undo mechanism.
 - **Page content is not indexed.** Search covers a tab's title, URL, your label, tags, and notes. To find a product not named in its tab title, add a label or note.
@@ -100,6 +101,7 @@ No `host_permissions`, `<all_urls>`, or content scripts are requested. See [PRIV
 - Domain detection uses an **offline heuristic** for registrable domains (including common compound suffixes like `co.uk`), not the entire Public Suffix List. Add rules for exceptions.
 - Existing manually grouped tabs are left alone. A manually named group with an exact matching title and matching site members can be adopted after browser restart.
 - Labels are stored **per URL**, not per tab instance. Two tabs with the exact same canonical URL share the same label. Changing URLs may require relabeling.
+- **Sleep tabs** uses Chrome's own tab discarding. Chrome usually restores scroll position and form text when a sleeping tab reloads, but a page can still lose unsaved work, so finish edits first. DomainDock can't measure memory per tab; it reports how many tabs are asleep. Chrome's **Memory Saver** (Settings → Performance) does the same thing automatically after a period of inactivity; DomainDock's version is on demand and can target one site.
 - Data is stored in `chrome.storage.local`, not synced across machines, and Chrome deletes it when the extension is uninstalled. Use **Export backup** in Settings to keep a copy or move it to another computer. The backup is a plain JSON file listing the URLs you labelled; keep it private.
 - The extension uses the same extension-managed group where it can identify one. It does not merge or destroy manually created groups.
 - Automatic grouping starts enabled and groups two or more eligible tabs on installation.
@@ -128,6 +130,7 @@ lib/group-engine.js   Per-window grouping and manual-group protection
 lib/duplicates.js     Exact-URL duplicate detection and checked manual closure
 lib/topic.js          Topic matching and incident checklist parsing
 lib/focus-session.js  Reversible focus sessions (move tabs out and back)
+lib/sleep.js          Sleeping tabs: which tabs qualify, safe discard, tab-ID changes
 lib/backup.js         Backup file format, validation, merge and replace
 popup.*               Finder, tag editor, auto-group toggle
 focus.*               Review & focus page
@@ -152,10 +155,11 @@ RELEASING.md          Release and Chrome Web Store checklist
 - [x] Review & focus: topic/incident grouping with reversible focus sessions
 - [ ] Optional review-only suggestions for related links (such as Amazon product URLs with different tracking parameters)
 - [x] Integration tests using Chrome extension automation
+- [x] Sleep background tabs on demand to free memory
 
 ## How this was built
 
-Andrew Yonan designs and maintains DomainDock. Claude helped draft the v0.5 backup, grouping exclusions and browser tests. Andrew reviews changes and decides what ships. GitHub Actions runs the unit checks and loads the extension in Chromium to exercise the main workflows.
+Andrew Yonan designs and maintains DomainDock. Claude helped draft the v0.5 backup, grouping exclusions and browser tests, and the v0.6 tab sleeping. Andrew reviews changes and decides what ships. GitHub Actions runs the unit checks and loads the extension in Chromium to exercise the main workflows.
 
 ## Releasing
 

@@ -14,7 +14,7 @@ h1 { font-size: 17px; line-height: 19px; letter-spacing: -.4px; }
 .header p { font-size: 11px; color: #8d98b8; margin-top: 3px; }
 .icon-button { border: 1px solid #2b334c; background: #171d30; color: #b9c4e0; border-radius: 10px; height: 35px; width: 35px; font-size: 18px; }
 .icon-button:hover { background: #242c45; }
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 19px 17px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0 19px 17px; }
 .stats>div { background: linear-gradient(155deg,#20263b,#14192a); border: 1px solid #303650; border-radius: 12px; padding: 12px 13px; display: flex; flex-direction: column; }
 .stats strong { font-size: 23px; letter-spacing: -.5px; }
 .stats span { color: #98a3c1; font-size: 11px; margin-top: 1px; }
@@ -93,3 +93,8 @@ footer { text-align: center; font-size: 10px; color: #7885a3; border-top: 1px so
 .site-exclude:hover:not(:disabled) { background: #252c43; color: #e6ebff; }
 .site-exclude:disabled { cursor: default; opacity: .7; }
 .site-exclude:focus-visible { outline: 2px solid #9187ff; outline-offset: 2px; }
+.site-sleep { font-size: 10px; padding: 2px 7px; border-radius: 6px; background: transparent; border: 1px solid #3a4462; color: #abb6d1; cursor: pointer; }
+.site-sleep:hover:not(:disabled) { background: #252c43; color: #e6ebff; }
+.site-sleep:disabled { cursor: default; opacity: .45; }
+.site-sleep:focus-visible { outline: 2px solid #9187ff; outline-offset: 2px; }
+.asleep-badge { align-self: center; flex: none; padding: 2px 6px; border-radius: 5px; background: #23324a; color: #9fc3ff; font-size: 10px; }
