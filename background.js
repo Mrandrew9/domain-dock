@@ -1,6 +1,7 @@
 import { DEFAULT_RULES, getCategory, sanitizeExclusions, sanitizeRules } from './lib/core.js';
 import { reconcileWindow } from './lib/group-engine.js';
 import { migrateTabId } from './lib/sleep.js';
+import { UNDO_KEY, captureLayout, restoreLayout } from './lib/group-undo.js';
 
 const jobs = new Map();
 const SESSION_PREFIX = 'managed-window-';
@@ -115,8 +116,20 @@ chrome.tabs.onReplaced.addListener((addedTabId, removedTabId) => {
     pendingReleases.delete(removedTabId);
   }
   navigator.locks.request(LOCK, async () => {
-    const { focusSession } = await chrome.storage.session.get('focusSession');
+    const { focusSession, [UNDO_KEY]: undo } = await chrome.storage.session.get(['focusSession', UNDO_KEY]);
     const next = migrateTabId({ released: await releasedTabs(), focusSession }, addedTabId, removedTabId);
+    // Chrome returns a copy of session data. Update both layout snapshots together.
+    let undoChanged = false;
+    if (undo) {
+      for (const layout of [...undo.before, ...undo.after]) {
+        const tab = layout.tabs.find(entry => entry.id === removedTabId);
+        if (tab) {
+          tab.id = addedTabId;
+          undoChanged = true;
+        }
+      }
+    }
+    if (undoChanged) await chrome.storage.session.set({ [UNDO_KEY]: undo });
     if (!next.changed) return;
     await chrome.storage.session.set({ [RELEASED_KEY]: next.released, ...(next.focusSession ? { focusSession: next.focusSession } : {}) });
   }).catch((error) => console.warn('DomainDock tab replacement:', error?.message));
@@ -129,9 +142,44 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 chrome.runtime.onMessage.addListener((message, _sender, reply) => {
-  if (message?.type !== 'GROUP_NOW') return false;
-  // An explicit "Group now" includes tabs the user previously took out of groups.
-  chrome.storage.session.remove(RELEASED_KEY).then(groupAll).then((result) => reply({ ok: true, ...result }))
-    .catch((error) => reply({ ok: false, error: error?.message || 'Unable to group tabs.' }));
+  if (!['GROUP_NOW', 'UNDO_GROUPING'].includes(message?.type)) return false;
+  navigator.locks.request(LOCK, async () => {
+    if (message.type === 'UNDO_GROUPING') {
+      const snapshot = (await chrome.storage.session.get(UNDO_KEY))[UNDO_KEY];
+      if (!snapshot) throw Error('No previous grouping layout is available.');
+      snapshot.currentIds = (await chrome.tabs.query({})).map(t => t.id);
+      const result = await restoreLayout(chrome, snapshot);
+      const released = await releasedTabs();
+      const { rules } = await settings();
+      for (const id of result.released) {
+        const tab = await chrome.tabs.get(id).catch(() => null);
+        const key = getCategory(tab?.url, rules)?.key;
+        if (key) released[id] = key;
+      }
+      await chrome.storage.session.set({ [RELEASED_KEY]: released });
+      await chrome.storage.session.remove(UNDO_KEY);
+      return { restored: result.restored, skipped: result.skipped };
+    }
+    const before = await captureLayout(chrome);
+    await chrome.storage.session.remove(RELEASED_KEY);
+    const config = await settings();
+    let groupsCreated = 0, tabsAdded = 0;
+    // Hold the shared focus/group lock across capture and mutations.
+    try {
+      for (const window of before) {
+        const result = await processWindow(window.windowId, config);
+        groupsCreated += result.groupsCreated;
+        tabsAdded += result.tabsAdded;
+      }
+    } finally {
+      const after = await captureLayout(chrome);
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        const changed = before.filter(w => JSON.stringify(w) !== JSON.stringify(after.find(a => a.windowId === w.windowId)));
+        await chrome.storage.session.set({ [UNDO_KEY]: { before: changed, after } });
+      }
+    }
+    return { groupsCreated, tabsAdded };
+  }).then(result => reply({ ok: true, ...result }))
+    .catch(error => reply({ ok: false, error: error?.message || 'Unable to update groups.' }));
   return true;
 });

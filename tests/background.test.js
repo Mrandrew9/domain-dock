@@ -75,3 +75,16 @@ test('a discarded tab keeps its release record and focus-session place under its
   assert.deepEqual(store.session.releasedTabs, { 22: 'site:github.com' }, 'unrelated replacements change nothing');
   delete store.session.focusSession;
 });
+
+test('a replacement updates the tab in both undo layouts without a release or focus record', async () => {
+  store.session.groupUndo = {
+    before: [{ tabs: [{ id: 71, groupId: -1 }] }],
+    after: [{ tabs: [{ id: 71, groupId: 7 }] }],
+  };
+  listeners['tabs.onReplaced'](72, 71);
+  await settle();
+  assert.deepEqual(store.session.groupUndo, {
+    before: [{ tabs: [{ id: 72, groupId: -1 }] }],
+    after: [{ tabs: [{ id: 72, groupId: 7 }] }],
+  });
+});

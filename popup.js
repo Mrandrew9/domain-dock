@@ -42,6 +42,7 @@ async function refresh() {
     windowNames = new Map(otherWindows.map((id, index) => [id, `Other window ${index + 1}`]));
     windowNames.set(activeWindowId, 'This window');
     $('autoGroup').checked = settings.autoGroup !== false;
+    $('undoGrouping').hidden = !(await chrome.storage.session.get('groupUndo')).groupUndo;
     render();
   } catch (error) {
     $('status').textContent = `Cannot read tabs: ${error.message}`;
@@ -383,6 +384,7 @@ $('groupNow').addEventListener('click', async () => {
     const result = await chrome.runtime.sendMessage({ type: 'GROUP_NOW' });
     $('status').textContent = result?.ok ? `${result.groupsCreated} groups created · ${result.tabsAdded} tabs grouped` : (result?.error || 'Grouping failed');
     await refresh();
+    $('undoGrouping').textContent = 'Undo last grouping';
     $('status').textContent = result?.ok ? `${result.groupsCreated} groups created · ${result.tabsAdded} tabs grouped` : (result?.error || 'Grouping failed');
   } catch (error) {
     $('status').textContent = error.message || 'Grouping failed';
@@ -407,4 +409,17 @@ $('topic').addEventListener('click', () => {
   const url = new URL(chrome.runtime.getURL('focus.html'));
   url.hash = new URLSearchParams({ q: $('search').value });
   chrome.tabs.create({ url: url.href });
+});
+
+$('undoGrouping').addEventListener('click', async () => {
+  $('undoGrouping').disabled = true;
+  $('groupNow').disabled = true;
+  try {
+    const result = await chrome.runtime.sendMessage({ type: 'UNDO_GROUPING' });
+    await refresh();
+    $('status').textContent = result?.ok
+      ? `Restored ${result.restored} tabs · ${result.skipped} skipped. Closed or changed tabs/windows may prevent full restoration.`
+      : result?.error || 'Restoration failed';
+  } catch (error) { $('status').textContent = error.message || 'Restoration failed'; }
+  finally { $('undoGrouping').disabled = false; $('groupNow').disabled = false; }
 });

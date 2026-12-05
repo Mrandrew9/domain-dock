@@ -12,6 +12,7 @@ Reduce tab clutter without losing your place. DomainDock groups tabs from the sa
 
 ## Features
 
+- **Undo last grouping:** after **Group now**, choose **Undo last grouping** or reopen the popup and choose **Restore previous layout**. Restores the affected windows’ previous tab order and group names, colors and collapsed states. Closed tabs are skipped; newly opened tabs remain open. Windows with subsequent manual layout changes are skipped and reported. One snapshot is kept for this browser session only, using layout metadata without page URLs. Automatically triggered grouping and Review & focus are not covered by this undo.
 - **Auto-group open tabs:** two or more ungrouped tabs from the same website become a native Chrome group (per browser window).
 - **AMZ rule out of the box:** `amazon.com`, `amazon.co.uk`, `amazon.ca`, etc. all become **AMZ**. Default group color: orange.
 - **Custom group rules:** map several related domains to one personalized name and color, e.g. `github.com` → `CODE`.
