@@ -91,3 +91,13 @@ Automated in `npm run test:browser`; check by hand in the real toolbar popup and
 2. In Settings, click **Export backup**. A `domaindock-backup-YYYY-MM-DD.json` file downloads, and the status line counts what was exported.
 3. Remove DomainDock, load it again unpacked, and import the file with **Replace**. Everything from step 1 is back.
 4. Import a file that isn't a backup. It's refused with a message, and nothing changes.
+
+## Sleep tabs (v0.6.0)
+
+Automated in `npm run test:browser`; check by hand in the real toolbar popup and tab strip.
+
+1. Open three tabs on one site and a few others. In the popup, click **Sleep** on that site. The tabs stay in the tab strip and in their group, show **Asleep** in the popup, and the **asleep** count goes up.
+2. Optionally open Chrome's Task Manager (Shift+Esc on Windows and Linux, Window → Task Manager on Mac) before and after: the sleeping tabs no longer appear as running processes.
+3. Select a sleeping tab. It reloads and the badge disappears.
+4. Pin a tab and play audio in another, then click **Sleep tabs**. The active, pinned and audio-playing tabs stay awake.
+5. Drag a tab out of a group, put it to sleep, then reload another tab in that window. The sleeping tab stays out of the group.
