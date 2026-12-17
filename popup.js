@@ -290,6 +290,14 @@ function render() {
 }
 
 async function sleepNow(tabIds) {
+  const warning = $('sleepWarning');
+  if (!tabIds.length || warning.open) return;
+  $('sleepHeading').textContent = `Put ${tabIds.length} background tab${tabIds.length === 1 ? '' : 's'} to sleep?`;
+  warning.returnValue = '';
+  warning.showModal();
+  await new Promise((resolve) => warning.addEventListener('close', resolve, { once: true }));
+  if (warning.returnValue !== 'sleep') return;
+
   const result = await sleepTabs(chrome, tabIds);
   $('status').textContent = sleepMessage(result);
   await refresh();
