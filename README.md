@@ -24,7 +24,7 @@ Reduce tab clutter without losing your place. DomainDock groups tabs from the sa
 - **Privacy-first:** no server, tracking, analytics, remote scripts, content injection, or third-party libraries.
 - **Respect your choices:** tabs in user-created groups aren't moved, and a tab you drag out of a DomainDock group stays out until it navigates to another site (or you click **Group now**). Pinned tabs and incognito windows are excluded.
 - **Never auto-group chosen sites:** list sites in Settings, or click **Don't auto-group** on a site in the popup. Subdomains are included, so `mail.google.com` keeps only Gmail ungrouped. Existing groups are never changed.
-- **Sleep tabs to free memory:** click **Sleep tabs** to unload every background tab in scope, or **Sleep** on one site. Sleeping tabs stay open and in their groups, show an **Asleep** badge, and reload when you select them. The active tab, pinned tabs and tabs playing audio are never put to sleep.
+- **Sleep tabs to free memory:** click **Sleep tabs** to unload every background tab in scope, or **Sleep** on one site. Both actions ask you to confirm the number of tabs and warn that unsaved drafts or form entries may be lost. DomainDock does not inspect form contents. Sleeping tabs stay open and in their groups, show an **Asleep** badge, and reload when you select them. The active tab, pinned tabs and tabs playing audio are never put to sleep.
 - **Back up your labels and settings:** export labels, notes, tags, rules, excluded sites and the incident checklist to a JSON file, and import them later or on another computer (merge or replace).
 - **Quick access:** extension toolbar icon or suggested shortcut `Ctrl+Shift+K` (`Command+Shift+K` on Mac), configurable at `chrome://extensions/shortcuts`.
 

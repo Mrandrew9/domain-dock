@@ -96,7 +96,7 @@ Automated in `npm run test:browser`; check by hand in the real toolbar popup and
 
 Automated in `npm run test:browser`; check by hand in the real toolbar popup and tab strip.
 
-1. Open three tabs on one site and a few others. In the popup, click **Sleep** on that site. The tabs stay in the tab strip and in their group, show **Asleep** in the popup, and the **asleep** count goes up.
+1. Open three tabs on one site and a few others. In the popup, click **Sleep** on that site. Check that the warning names the tab count and mentions unsaved work. Cancel and verify the tabs stay awake. Repeat and confirm with **Put to sleep**. The tabs stay in the tab strip and in their group, show **Asleep** in the popup, and the **asleep** count goes up.
 2. Optionally open Chrome's Task Manager (Shift+Esc on Windows and Linux, Window → Task Manager on Mac) before and after: the sleeping tabs no longer appear as running processes.
 3. Select a sleeping tab. It reloads and the badge disappears.
 4. Pin a tab and play audio in another, then click **Sleep tabs**. The active, pinned and audio-playing tabs stay awake.

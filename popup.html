@@ -56,6 +56,14 @@
     <section id="results" class="results" aria-label="Matching tabs" aria-live="polite"></section>
     <footer>Labels and tags stay on this device. <span id="footerNote">No accounts. No tracking.</span></footer>
   </main>
+  <dialog id="sleepWarning" aria-labelledby="sleepHeading" aria-describedby="sleepRisk">
+    <form method="dialog">
+      <h2 id="sleepHeading"></h2>
+      <p id="sleepRisk">Sleeping tabs reload when you return. Unsaved form entries and drafts may be lost. Save your work before continuing.</p>
+      <button class="secondary" value="cancel" autofocus>Cancel</button>
+      <button class="primary" value="sleep">Put to sleep</button>
+    </form>
+  </dialog>
   <script type="module" src="popup.js"></script>
 </body>
 </html>
